@@ -1,0 +1,45 @@
+// Zoho CRM - Lead assignment custom function
+// Trigger: workflow rule on Lead creation, passing the Lead ID as `leadId`.
+// Replace the placeholder user IDs with real CRM user IDs
+// (Setup > Users and Control > Users, open a user to see the ID in the URL).
+
+lead = zoho.crm.getRecordById("Leads", leadId);
+if(lead.size() == 0)
+{
+	info "Lead not found: " + leadId;
+	return;
+}
+leadSource = ifnull(lead.get("Lead_Source"), "");
+industry = ifnull(lead.get("Industry"), "");
+
+// Simple routing rules - adapt to your team structure.
+ownerId = "REPLACE_WITH_DEFAULT_OWNER_ID";
+reason = "default owner";
+if(leadSource == "Web Download" || leadSource == "Web Research")
+{
+	ownerId = "REPLACE_WITH_INBOUND_OWNER_ID";
+	reason = "inbound lead source: " + leadSource;
+}
+else if(industry == "Technology")
+{
+	ownerId = "REPLACE_WITH_TECH_OWNER_ID";
+	reason = "technology industry";
+}
+else if(leadSource == "Partner")
+{
+	ownerId = "REPLACE_WITH_PARTNER_OWNER_ID";
+	reason = "partner lead source";
+}
+
+updateMap = Map();
+updateMap.put("Owner", ownerId);
+response = zoho.crm.updateRecord("Leads", leadId, updateMap);
+info "Lead assignment response: " + response;
+
+// Leave an audit note so reps can see why the lead was routed.
+noteMap = Map();
+noteMap.put("Note_Title", "Lead auto-assigned");
+noteMap.put("Note_Content", "Assigned by Deluge custom function (" + reason + ") on " + zoho.currenttime.toString("yyyy-MM-dd HH:mm") + ".");
+noteMap.put("Parent_Id", leadId);
+noteMap.put("se_module", "Leads");
+zoho.crm.createRecord("Notes", noteMap);
