@@ -1,0 +1,50 @@
+// Zoho Creator - Webhook handler custom function
+// Publish this function as a custom API / webhook endpoint in your Creator
+// app and POST JSON like:
+//   {"name": "Jane Doe", "email": "jane@example.com", "message": "Hello"}
+// Rename the form (Webhook_Leads) and fields to match your app.
+// `payload` is the map argument your endpoint receives.
+
+string webhookHandler(Map payload)
+{
+	response = Map();
+	name = ifnull(payload.get("name"), "").trim();
+	email = ifnull(payload.get("email"), "").trim();
+	message = ifnull(payload.get("message"), "").trim();
+
+	// Basic validation - reject incomplete submissions.
+	if(name == "" || email == "")
+	{
+		response.put("status", "error");
+		response.put("message", "name and email are required");
+		return response.toString();
+	}
+	if(!email.contains("@") || !email.contains("."))
+	{
+		response.put("status", "error");
+		response.put("message", "email looks invalid");
+		return response.toString();
+	}
+
+	// Avoid duplicates from webhook retries: skip if this email exists.
+	existing = Webhook_Leads[Email == email];
+	if(existing.count() > 0)
+	{
+		response.put("status", "duplicate");
+		response.put("id", existing.ID.toString());
+		return response.toString();
+	}
+
+	record = insert into Webhook_Leads
+	[
+		Name = name
+		Email = email
+		Message = message
+		Source = "Webhook"
+		Received_At = zoho.currenttime
+	];
+
+	response.put("status", "created");
+	response.put("id", record.ID.toString());
+	return response.toString();
+}
