@@ -1,0 +1,53 @@
+// Zoho Books - Overdue invoice reminder
+// Run on a schedule (e.g. daily). Requires a Zoho Connection named
+// "books_connection" with ZohoBooks.invoices.READ scope, and your
+// Books organization_id. See README for setup notes.
+
+organizationId = "YOUR_ORGANIZATION_ID";
+fromAddress = "billing@example.com"; // replace with a verified sender
+
+// Fetch overdue invoices from Zoho Books.
+url = "https://www.zohoapis.com/books/v3/invoices?organization_id=" + organizationId + "&status=overdue";
+response = invokeurl
+[
+	url :url
+	type :GET
+	connection :"books_connection"
+];
+
+if(response.get("code") != 0)
+{
+	info "Books API error: " + response;
+	return;
+}
+
+invoices = response.get("invoices");
+if(invoices.size() == 0)
+{
+	info "No overdue invoices.";
+	return;
+}
+
+for each invoice in invoices
+{
+	customerName = invoice.get("customer_name");
+	invoiceNumber = invoice.get("invoice_number");
+	balance = invoice.get("balance");
+	dueDate = invoice.get("due_date");
+	// The list response may not include the customer email in every org;
+	// fetch the invoice detail if you need contact_persons / email.
+	customerEmail = invoice.get("email");
+	if(customerEmail == null || customerEmail == "")
+	{
+		info "Skipping " + invoiceNumber + ": no customer email on invoice.";
+		continue;
+	}
+	sendmail
+	[
+		from :fromAddress
+		to :customerEmail
+		subject :"Payment reminder: invoice " + invoiceNumber + " is overdue"
+		message :"Hello " + customerName + ",<br><br>" + "This is a friendly reminder that invoice <b>" + invoiceNumber + "</b>" + " for <b>" + balance + "</b> was due on " + dueDate + " and is still outstanding." + "<br><br>Please arrange payment at your earliest convenience." + " If you have already paid, please ignore this message." + "<br><br>Thank you."
+	]
+	info "Reminder sent for " + invoiceNumber + " to " + customerEmail;
+}
